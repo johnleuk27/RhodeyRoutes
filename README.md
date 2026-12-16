@@ -72,6 +72,16 @@ The argument is a region directory under `data/`, defaulting to `data/uri`. Path
 relative to the working directory, so run it from the repo root. It prints graph statistics and
 connectivity for that region.
 
+## Data provenance
+
+- **Source:** OpenStreetMap, © OpenStreetMap contributors, available under the
+  [Open Database License (ODbL)](https://www.openstreetmap.org/copyright).
+- **Downloaded:** December 14, 2026
+- **Tool:** OSMnx 2.2.0 (`network_type="drive"`)
+
+OpenStreetMap is edited continuously, so a fresh export will not match these CSVs exactly. The
+node and edge counts above describe the December 14, 2026 snapshot.
+
 ## Status
 
 - [x] Repo structure
