@@ -52,12 +52,20 @@ networks are dropped: Block Island is absent from both `washington` and `ri` (th
 in the data is 41.3057, north of the island), so the node counts do not cover every road in the
 state.
 
-## Where the data comes from
+## Data provenance
 
-`scripts/export_osm.py` is the OSMnx export that produced these CSVs. It is a **Google Colab
-notebook export, kept for provenance rather than for reuse** — it contains notebook shell magics
-(`!pip install osmnx`), imports `google.colab`, and writes to a hardcoded Google Drive path, so
-running it with `python` will fail. Reproducing the export means running it as a Colab notebook.
+- **Source:** OpenStreetMap, © OpenStreetMap contributors, available under the
+  [Open Database License (ODbL)](https://www.openstreetmap.org/copyright).
+- **Downloaded:** December 14, 2026
+- **Tool:** OSMnx 2.2.0 (`network_type="drive"`)
+
+OpenStreetMap is edited continuously, so a fresh export will not match these CSVs exactly. The
+node and edge counts above describe the December 14, 2026 snapshot.
+
+`scripts/export_osm.py` is the export that produced them. It is a **Google Colab notebook export,
+kept for provenance rather than for reuse** — it imports `google.colab`, mounts Google Drive, and
+writes to a hardcoded Drive path, so running it with `python` will fail. Reproducing the export
+means running it as a Colab notebook.
 
 Region extents, which matter when interpreting results:
 
@@ -88,16 +96,6 @@ build\rr.exe data\uri
 The argument is a region directory under `data/`, defaulting to `data/uri`. Paths are resolved
 relative to the working directory, so run it from the repo root. It prints graph statistics and
 connectivity for that region.
-
-## Data provenance
-
-- **Source:** OpenStreetMap, © OpenStreetMap contributors, available under the
-  [Open Database License (ODbL)](https://www.openstreetmap.org/copyright).
-- **Downloaded:** December 14, 2026
-- **Tool:** OSMnx 2.2.0 (`network_type="drive"`)
-
-OpenStreetMap is edited continuously, so a fresh export will not match these CSVs exactly. The
-node and edge counts above describe the December 14, 2026 snapshot.
 
 ## Status
 
