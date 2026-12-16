@@ -37,18 +37,40 @@ benchmarking:
 | `washington` (county) | 8,008 | 19,508 |
 | `ri` (whole state) | 46,669 | 119,515 |
 
-Three things a loader has to handle:
+Things a loader has to handle:
 
-- Node IDs are contiguous and zero-indexed (`0..N-1`), so they can be used directly as vector
-  indices without a hash map.
-- The graph is **directed**. Most segments appear as two rows, one per direction, but roughly 3%
-  are one-way and appear once. Load each row as `u → v` only.
-- Duplicate `u,v` rows exist. Keep the minimum length.
+- Node IDs are contiguous and zero-indexed (`0..N-1`), and rows arrive in id order, so the row
+  index is the node index — no hash map needed.
+- The graph is **directed**. Most segments appear as two rows, one per direction, but about 6% of
+  edges statewide are one-way and appear once. Load each row as `u → v` only.
+- Duplicate `u,v` rows exist. Keep the minimum length. There are 1,779 of them in `ri`.
+
+Connectivity: every region is a single strongly connected component, so every node can reach every
+other node and any benchmark pair is routable. This is because the OSM export already dropped
+disconnected pieces — Block Island is absent from both `washington` and `ri` (minimum latitude in
+the data is 41.3057, north of the island), so the node counts do not cover every road in the state.
 
 ## Building and running
 
-Not yet implemented — no build system or sources are committed yet. This section will cover
-compiling the project and running a single route query and the benchmark suite.
+Header-only apart from `main.cpp`, so a single compiler invocation is enough. From the repo root:
+
+```sh
+mkdir -p build
+g++ -std=c++17 -O2 -Wall -Wextra -o build/rr src/main.cpp
+./build/rr data/uri
+```
+
+On Windows with MinGW (PowerShell or Command Prompt):
+
+```bat
+mkdir build
+g++ -std=c++17 -O2 -Wall -Wextra -o build\rr.exe src\main.cpp
+build\rr.exe data\uri
+```
+
+The argument is a region directory under `data/`, defaulting to `data/uri`. Paths are resolved
+relative to the working directory, so run it from the repo root. It prints graph statistics and
+connectivity for that region.
 
 ## Status
 
