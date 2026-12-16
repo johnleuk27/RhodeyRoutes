@@ -32,7 +32,7 @@ benchmarking:
 
 | Region | Nodes | Edge rows |
 |---|---|---|
-| `uri` (campus) | 154 | 382 |
+| `uri` (1.5 km around campus) | 154 | 382 |
 | `southkingstown` (town) | 1,735 | 4,074 |
 | `washington` (county) | 8,008 | 19,508 |
 | `ri` (whole state) | 46,669 | 119,515 |
@@ -46,9 +46,25 @@ Things a loader has to handle:
 - Duplicate `u,v` rows exist. Keep the minimum length. There are 1,779 of them in `ri`.
 
 Connectivity: every region is a single strongly connected component, so every node can reach every
-other node and any benchmark pair is routable. This is because the OSM export already dropped
-disconnected pieces — Block Island is absent from both `washington` and `ri` (minimum latitude in
-the data is 41.3057, north of the island), so the node counts do not cover every road in the state.
+other node and any benchmark pair is routable. That is deliberate — the export calls
+`ox.truncate.largest_component(G, strongly=True)`. The side effect is that disconnected road
+networks are dropped: Block Island is absent from both `washington` and `ri` (the minimum latitude
+in the data is 41.3057, north of the island), so the node counts do not cover every road in the
+state.
+
+## Where the data comes from
+
+`scripts/export_osm.py` is the OSMnx export that produced these CSVs. It is a **Google Colab
+notebook export, kept for provenance rather than for reuse** — it contains notebook shell magics
+(`!pip install osmnx`), imports `google.colab`, and writes to a hardcoded Google Drive path, so
+running it with `python` will fail. Reproducing the export means running it as a Colab notebook.
+
+Region extents, which matter when interpreting results:
+
+- `uri` is a 1.5 km radius around a point on campus (`graph_from_point`), not a campus boundary
+- `southkingstown`, `washington`, and `ri` are place polygons (`graph_from_place`)
+- `ri` is clipped at the state line, so routes that would really detour through Massachusetts or
+  Connecticut are not available
 
 ## Building and running
 
