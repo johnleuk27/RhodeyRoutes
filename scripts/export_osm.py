@@ -7,7 +7,7 @@ Original file is located at
     https://colab.research.google.com/drive/1bq2E8nw1t4LX3SmTq0IsK3Ux7TGPMJb_
 """
 
-!pip install osmnx
+"!pip install osmnx"
 
 import os
 import osmnx as ox
@@ -50,7 +50,7 @@ for p in sorted(glob.glob(f"{BASE}/data/*/nodes.csv")):
     with open(p) as f:
         print(p.split("/")[-2], sum(1 for _ in f) - 1, "nodes")
 
-!cd {BASE} && zip -rq data.zip data
+"""!cd {BASE} && zip -rq data.zip data
 from google.colab import files
 files.download(f"{BASE}/data.zip")
-
+"""

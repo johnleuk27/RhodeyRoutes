@@ -68,11 +68,12 @@ Region extents, which matter when interpreting results:
 
 ## Building and running
 
-Header-only apart from `main.cpp`, so a single compiler invocation is enough. From the repo root:
+The graph and component code is header-only; the search algorithms are separate translation
+units, so all four sources are compiled together. From the repo root:
 
 ```sh
 mkdir -p build
-g++ -std=c++17 -O2 -Wall -Wextra -o build/rr src/main.cpp
+g++ -std=c++17 -O2 -Wall -Wextra -o build/rr src/main.cpp src/bfs.cpp src/dijkstra.cpp src/astar.cpp
 ./build/rr data/uri
 ```
 
@@ -80,7 +81,7 @@ On Windows with MinGW (PowerShell or Command Prompt):
 
 ```bat
 mkdir build
-g++ -std=c++17 -O2 -Wall -Wextra -o build\rr.exe src\main.cpp
+g++ -std=c++17 -O2 -Wall -Wextra -o build\rr.exe src\main.cpp src\bfs.cpp src\dijkstra.cpp src\astar.cpp
 build\rr.exe data\uri
 ```
 
