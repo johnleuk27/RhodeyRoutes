@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rhodey Routes v3: named routes and live chart</title>
+<meta name="claude:search" content="Google Maps-style route finder for Rhode Island that compares three pathfinding algorithms, BFS, Dijkstra and A*, with one-click named routes, place names and a live bar chart of intersections explored. Click a start and a destination on the map, then pick a route card to see that algorithm's explored intersections and the route it found, with distance and search statistics. Similar to a directions app or pathfinding visualizer.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
+<style>
+:root{--land:#e9ebee;--casing:#cfd3d8;--road:#ffffff;--panel:#ffffff;--ink:#202124;--mute:#5f6368;--line:#e0e3e7;--hover:#f1f3f4;--sel:#e8f0fe;--blue:#1a73e8;
+ --route:#4285f4;--routecase:#1a5fcf;--alt:#a9aeb4;--altcase:#7d8288;--bfs:#f5a800;--dij:#9b51e0;--ast:#2e9e4f;--pin:#ea4335;--shadow:0 2px 6px rgba(60,64,67,.3),0 1px 2px rgba(60,64,67,.2);color-scheme:light;
+ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--land:#242f3e;--casing:#1b2431;--road:#3b4759;--panel:#202124;--ink:#e8eaed;--mute:#9aa0a6;--line:#3c4043;--hover:#2d2f33;--sel:#1f2d45;--blue:#8ab4f8;--route:#8ab4f8;--routecase:#4a7dd1;--alt:#6b7078;--altcase:#464a50;--bfs:#fbbc04;--dij:#c58af9;--ast:#81c995;--shadow:0 2px 6px rgba(0,0,0,.6);color-scheme:dark}}
+:root[data-theme="dark"]{--land:#242f3e;--casing:#1b2431;--road:#3b4759;--panel:#202124;--ink:#e8eaed;--mute:#9aa0a6;--line:#3c4043;--hover:#2d2f33;--sel:#1f2d45;--blue:#8ab4f8;--route:#8ab4f8;--routecase:#4a7dd1;--alt:#6b7078;--altcase:#464a50;--bfs:#fbbc04;--dij:#c58af9;--ast:#81c995;--shadow:0 2px 6px rgba(0,0,0,.6);color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--land);color:var(--ink);font:400 14px/1.45 Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;overflow:hidden}
+.app{position:relative;height:100%;overflow:hidden}
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#map:active{cursor:grabbing}
+.panel{z-index:4;position:absolute;left:12px;top:12px;width:360px;max-height:calc(100% - 24px);overflow:auto;background:var(--panel);border-radius:12px;box-shadow:var(--shadow)}
+.brand{padding:14px 16px 4px;font-size:18px;font-weight:500}
+.region{padding:0 12px 6px}.region select{width:100%;border-radius:8px;padding:9px 10px;font-size:15px}
+#rinfo{padding-bottom:4px}
+.sub{padding:0 16px 10px;color:var(--mute);font-size:13px}
+.fields{position:relative;margin:0 12px;padding-left:28px;display:grid;gap:8px}
+.f{border:1px solid var(--line);border-radius:8px;padding:9px 40px 9px 12px;min-height:40px;color:var(--mute)}
+.f.set{color:var(--ink)}
+.rail{position:absolute;left:4px;top:12px;bottom:12px;width:16px;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+.rail .o{width:10px;height:10px;border-radius:50%;border:2.5px solid var(--mute)}
+.rail .m{flex:1;border-left:3px dotted var(--mute);margin:3px 0;opacity:.6}
+.rail .d{width:12px;height:12px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--pin)}
+#swap{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:32px;height:32px;padding:0;border-radius:50%}
+button,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:6px 14px;cursor:pointer}
+button:hover,select:hover{background:var(--hover)}
+button:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 12px 8px}
+.row label{margin-left:auto;color:var(--mute);font-size:13px}
+.row select{border-radius:8px;padding:5px 8px}
+#routes{border-top:1px solid var(--line);margin-top:6px}
+.empty{padding:16px;color:var(--mute)}
+.rc{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-left:4px solid transparent;border-radius:0;padding:12px 16px 12px 12px;background:var(--panel)}
+.rc.on{background:var(--sel);border-left-color:var(--blue)}
+.chip{width:12px;height:12px;border-radius:50%;margin-top:7px;grid-row:1/4}
+.rc b{font-size:20px;font-weight:500}
+.rc .nm{color:var(--mute)}
+.rc small{color:var(--mute);font-size:12.5px}
+.tag{display:inline-block;margin-left:6px;padding:0 6px;border-radius:4px;font-size:11.5px;background:var(--hover);color:var(--mute)}
+.note{padding:10px 16px 2px;color:var(--mute);font-size:13px}
+.note p{margin:0 0 6px}
+.attr{padding:4px 16px 12px;color:var(--mute);font-size:11px}
+.cmp{position:absolute;inset:0 0 0 384px;display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:var(--line);z-index:1}
+.cmp[hidden]{display:none}
+.cell{position:relative;background:var(--land);min-width:0}
+.cell canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.lbl{position:absolute;left:8px;top:8px;right:8px;background:var(--panel);border-radius:8px;box-shadow:var(--shadow);padding:6px 10px;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;pointer-events:none}
+.lbl .chip{margin:0;grid-row:auto}.lbl b{font-size:15px;font-weight:500}.lbl small{color:var(--mute);font-size:12px}
+button.on{background:var(--sel);border-color:var(--blue);color:var(--blue)}
+.zoom{z-index:3;position:absolute;right:12px;bottom:28px;display:grid;background:var(--panel);border-radius:8px;box-shadow:var(--shadow);overflow:hidden}
+.zoom button{border:0;border-radius:0;width:40px;height:40px;padding:0;font-size:22px;line-height:1}
+.zoom button+button{border-top:1px solid var(--line)}
+.opts{display:flex;flex-wrap:wrap;gap:4px 16px;padding:2px 16px 8px;color:var(--mute);font-size:13px}
+.opts label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.named{border-top:1px solid var(--line);margin-top:6px}.named[hidden]{display:none}
+.named summary{padding:10px 16px;cursor:pointer;font-weight:500}
+.nr{display:block;width:100%;text-align:left;border:0;border-radius:0;border-top:1px solid var(--line);padding:9px 16px;background:var(--panel)}
+.nr small{display:block;color:var(--mute);font-size:12px}
+.bars{padding:12px 16px 4px;border-top:1px solid var(--line)}.bars[hidden]{display:none}
+.bh{font-weight:500;margin-bottom:8px}
+.bar{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:8px;margin-bottom:8px}
+.bn{color:var(--mute);font-size:13px}
+.track{display:flex;align-items:center;height:20px}
+.fill{flex:none;height:100%;min-width:2px;border-radius:4px;width:calc((100% - 76px)*var(--f,0))}
+.cnt{margin-left:8px;font-weight:500;white-space:nowrap}
+@media (max-width:760px){
+ .panel{left:0;right:0;top:auto;bottom:0;width:auto;max-height:46%;border-radius:16px 16px 0 0}
+ .zoom{bottom:auto;top:12px}
+ .cmp{inset:0 0 auto 0;height:54%}
+ .lbl{left:4px;right:4px;top:4px;padding:4px 6px}.lbl small{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<canvas id="map" aria-label="Rhode Island road map. Click to set a start and a destination."></canvas>
+<aside class="panel">
+ <div class="brand">Rhodey Routes</div>
+ <div class="region"><select id="region" aria-label="Region"><option value="uri">URI campus only</option><option value="sk">South Kingstown only</option><option value="wash">Washington County</option><option value="ri" selected>All of Rhode Island</option></select></div>
+ <div class="sub" id="rinfo"></div>
+ <div class="sub" id="status">Click the map to set a start point.</div>
+ <div class="fields"><div class="rail"><i class="o"></i><i class="m"></i><i class="d"></i></div>
+  <div class="f" id="fa">Choose a start on the map</div><div class="f" id="fb">Choose a destination</div>
+  <button id="swap" aria-label="Swap start and destination">⇅</button></div>
+ <div class="row"><button id="rand">Random route</button><button id="clear">Clear</button><button id="cmpbtn" aria-pressed="false">Compare all</button>
+  <label>Animation <select id="speed"><option value="6000">Slow</option><option value="3000" selected>Normal</option><option value="0">Instant</option></select></label></div>
+ <div class="opts"><label><input type="checkbox" id="tglp" checked> Place names</label></div>
+ <details class="named" id="namedbox" open><summary>Named routes</summary><div id="named"></div></details>
+ <div id="routes"><div class="empty">Three algorithms will each find a route between your two points. Pick a route to see every intersection that algorithm explored.</div></div>
+ <div class="bars" id="bars" hidden role="group" aria-label="Intersections explored by each algorithm"><div class="bh">Intersections explored</div><div id="barrows"></div></div>
+ <div class="note" id="sum"></div>
+ <p class="attr">Road data © OpenStreetMap contributors · Routing computed by our C++ implementation.</p>
+</aside>
+<div class="cmp" id="cmp" hidden></div>
+<div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
+</div>
+<script>
+const PLACES=[{"k": "providence", "name": "Providence", "lat": 41.824, "lon": -71.4128, "big": 1}, {"k": "cranston", "name": "Cranston", "lat": 41.7798, "lon": -71.4373, "big": 0}, {"k": "warwick", "name": "Warwick", "lat": 41.7001, "lon": -71.4162, "big": 1}, {"k": "westerly", "name": "Westerly", "lat": 41.3776, "lon": -71.8273, "big": 1}, {"k": "woonsocket", "name": "Woonsocket", "lat": 42.0029, "lon": -71.5148, "big": 1}, {"k": "newport", "name": "Newport", "lat": 41.4901, "lon": -71.3128, "big": 1}, {"k": "bristol", "name": "Bristol", "lat": 41.677, "lon": -71.2662, "big": 0}, {"k": "jamestown", "name": "Jamestown", "lat": 41.4968, "lon": -71.3678, "big": 0}, {"k": "narragansett", "name": "Narragansett Pier", "lat": 41.4318, "lon": -71.459, "big": 0}, {"k": "wakefield", "name": "Wakefield", "lat": 41.4373, "lon": -71.5001, "big": 0}, {"k": "kingston", "name": "Kingston Station", "lat": 41.4878, "lon": -71.5413, "big": 0}, {"k": "uri", "name": "URI campus", "lat": 41.483, "lon": -71.528, "big": 0}],ROUTES=[["cranston", "providence"], ["warwick", "providence"], ["providence", "newport"], ["bristol", "newport", "Uses the Mt. Hope Bridge"], ["jamestown", "newport", "Uses the Newport Bridge"], ["warwick", "bristol", "Crosses the bay: no bridge on the straight line"], ["providence", "westerly"], ["westerly", "woonsocket"], ["uri", "narragansett"], ["westerly", "narragansett"], ["kingston", "uri"], ["uri", "wakefield"]];
+let N=0,M=0,lat,lon,eu,ev,to,px,py,minX,maxX,minY,maxY,gcw,gch,cs,cl,SPAN=1,DET=1,PL=[];
+const G=160,cos0=Math.cos(41.7*Math.PI/180);
+const cellOf=i=>Math.min(G-1,((px[i]-minX)/gcw)|0)+Math.min(G-1,((py[i]-minY)/gch)|0)*G;
+// Load one region from /data into the globals the map and snapping read.
+function loadRegion(d){N=d.nodes.length;lat=new Float64Array(N);lon=new Float64Array(N);
+ for(let i=0;i<N;i++){const nd=d.nodes[i],id=nd[0];lat[id]=nd[1];lon[id]=nd[2]}
+ M=d.edges.length;eu=new Int32Array(M);ev=new Int32Array(M);
+ for(let i=0;i<M;i++){const e=d.edges[i];eu[i]=e[0];ev[i]=e[1]}
+ to=ev;
+ px=new Float64Array(N);py=new Float64Array(N);minX=1e9;maxX=-1e9;minY=1e9;maxY=-1e9;
+ for(let i=0;i<N;i++){px[i]=lon[i]*cos0;py[i]=lat[i];minX=Math.min(minX,px[i]);maxX=Math.max(maxX,px[i]);minY=Math.min(minY,py[i]);maxY=Math.max(maxY,py[i])}
+ gcw=(maxX-minX)/G+1e-9;gch=(maxY-minY)/G+1e-9;cs=new Int32Array(G*G+1);cl=new Int32Array(N);
+ for(let i=0;i<N;i++)cs[cellOf(i)+1]++;for(let i=0;i<G*G;i++)cs[i+1]+=cs[i];
+ const f=cs.slice();for(let i=0;i<N;i++)cl[f[cellOf(i)]++]=i;
+ SPAN=Math.hypot(maxX-minX,maxY-minY)*111000;DET=Math.max(1,Math.min(4,Math.sqrt(46669/N)/2.2));
+ PL=PLACES.filter(p=>p.lat>=minY-.004&&p.lat<=maxY+.004&&p.lon*cos0>=minX-.004&&p.lon*cos0<=maxX+.004).map(p=>{const n=nearest(p.lon*cos0,p.lat);return{...p,n,d:n<0?1e9:hll(p.lat,p.lon,lat[n],lon[n])}}).filter(p=>p.d<=1200)}
+// snap a map position to the nearest intersection using the grid
+function nearest(x,y){const gx=Math.max(0,Math.min(G-1,((x-minX)/gcw)|0)),gy=Math.max(0,Math.min(G-1,((y-minY)/gch)|0));let best=-1,bd=1e18;
+ for(let r=0;r<G;r++){for(let j=gy-r;j<=gy+r;j++)for(let i=gx-r;i<=gx+r;i++){if(i<0||j<0||i>=G||j>=G)continue;if(Math.max(Math.abs(i-gx),Math.abs(j-gy))!==r)continue;
+  const c=i+j*G;for(let k=cs[c];k<cs[c+1];k++){const n=cl[k],d=(px[n]-x)**2+(py[n]-y)**2;if(d<bd){bd=d;best=n}}}
+  if(best>=0&&Math.sqrt(bd)<=r*Math.min(gcw,gch))break}
+ return best}
+// ---- distance helpers (place snapping and random-route filter only; routing is in C++) ----
+function hav(a,b){const R=6371000,k=Math.PI/180,la=lat[a]*k,lb=lat[b]*k,dl=lb-la,dn=(lon[b]-lon[a])*k;
+ const h=Math.min(1,Math.sin(dl/2)**2+Math.cos(la)*Math.cos(lb)*Math.sin(dn/2)**2);return 2*R*Math.asin(Math.sqrt(h))}
+function hll(a,b,c,d){const R=6371000,k=Math.PI/180,la=a*k,lb=c*k,dl=lb-la,dn=(d-b)*k;return 2*R*Math.asin(Math.sqrt(Math.min(1,Math.sin(dl/2)**2+Math.cos(la)*Math.cos(lb)*Math.sin(dn/2)**2)))}
+// ---- UI (Google Maps-style, with side-by-side compare mode) ----
+const $=s=>document.querySelector(s),cmpEl=$('#cmp');
+const ALGOS=[{id:'bfs',name:'BFS',tag:'Fewest road segments',v:'--bfs'},{id:'dijkstra',name:'Dijkstra',tag:'Searches in every direction',v:'--dij'},{id:'astar',name:'A*',tag:'Steered toward the goal',v:'--ast'}];
+const V={x:0,y:0,z:1};let Sname='',Tname='',S=-1,T=-1,R=null,sel=2,anim=null,DPR=1,compare=false,raf=0,currentRegion='',loading=false,loadSeq=0,routeSeq=0;
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmt=m=>`${(m/1609.344).toFixed(1)} mi`,fmtk=m=>`${(m/1000).toFixed(1)} km`,fmtTime=us=>us<1000?`${us<100?us.toFixed(1):Math.round(us)} µs`:`${(us/1000).toFixed(us<10000?2:1)} ms`;
+const mk=(cv,algo)=>({cv,ctx:cv.getContext('2d'),base:document.createElement('canvas'),ov:document.createElement('canvas'),C:{x:0,y:0},s0:1,s:1,W:0,H:0,dirty:true,drawn:0,algo});
+const main=mk($('#map'),()=>sel);
+const cells=ALGOS.map((a,j)=>{const d=document.createElement('div');d.className='cell';
+ d.innerHTML=`<canvas aria-label="${a.name} search on the road map"></canvas><div class="lbl"><span class="chip" style="background:var(${a.v})"></span><b>${a.name}</b><small></small></div>`;cmpEl.appendChild(d);return{el:d,lbl:d.querySelector('small'),p:mk(d.querySelector('canvas'),()=>j)}});
+const all=[main,...cells.map(c=>c.p)],active=()=>compare?cells.map(c=>c.p):[main];
+function layoutPanel(p){const W=p.cv.clientWidth,H=p.cv.clientHeight;p.W=W;p.H=H;if(!W||!H)return;
+ for(const c of [p.cv,p.base,p.ov]){c.width=W*DPR;c.height=H*DPR}
+ let aw,ah;if(p===main){const wide=W>760;p.C.x=W/2+(wide?190:0);p.C.y=wide?H/2:H*.27;aw=wide?W-400:W-24;ah=wide?H-40:H*.46}else{p.C.x=W/2;p.C.y=H/2;aw=W*.94;ah=H*.94}
+ p.s0=N&&maxX>minX&&maxY>minY?Math.min(aw/(maxX-minX),ah/(maxY-minY)):1;p.dirty=true;p.drawn=0}
+function size(){DPR=Math.min(2,window.devicePixelRatio||1);all.forEach(layoutPanel);draw()}
+function fit(){if(!N)return;V.x=(minX+maxX)/2;V.y=(minY+maxY)/2;V.z=1;markAll()}
+function markAll(){all.forEach(p=>p.dirty=true);draw()}
+function drawBase(p){const k=DPR,W=p.base.width,H=p.base.height,x=p.base.getContext('2d'),s=p.s,cx=p.C.x,cy=p.C.y;x.setTransform(1,0,0,1,0,0);x.fillStyle=css('--land');x.fillRect(0,0,W,H);
+ if(!N){p.ov.getContext('2d').clearRect(0,0,p.ov.width,p.ov.height);p.drawn=0;p.dirty=false;return}
+ const path=new Path2D();
+ for(let e=0;e<M;e++){const u=eu[e],v=to[e],ax=((px[u]-V.x)*s+cx)*k,ay=(cy-(py[u]-V.y)*s)*k,bx=((px[v]-V.x)*s+cx)*k,by=(cy-(py[v]-V.y)*s)*k;
+  if((ax<0&&bx<0)||(ay<0&&by<0)||(ax>W&&bx>W)||(ay>H&&by>H))continue;path.moveTo(ax,ay);path.lineTo(bx,by)}
+ const z=Math.min(5,Math.max(0,V.z-1)),cw=(1.1*DET+z*1.15*DET)*k,fw=cw-1.1*k;x.lineCap='round';x.lineJoin='round';
+ x.strokeStyle=css('--casing');x.lineWidth=cw;x.stroke(path);if(fw>.3*k){x.strokeStyle=css('--road');x.lineWidth=fw;x.stroke(path)}
+ p.ov.getContext('2d').clearRect(0,0,p.ov.width,p.ov.height);p.drawn=0;p.dirty=false}
+function dots(p,r,upto){const x=p.ov.getContext('2d'),k=DPR,d=Math.max(1.8,Math.min(5,V.z*1.5))*Math.min(DET,3)*k;x.fillStyle=css(ALGOS[p.algo()].v);x.globalAlpha=.6;
+ for(let i=p.drawn;i<upto;i++){const n=r.order[i];x.fillRect(((px[n]-V.x)*p.s+p.C.x)*k-d/2,(p.C.y-(py[n]-V.y)*p.s)*k-d/2,d,d)}x.globalAlpha=1;p.drawn=upto}
+function line(p,r,wd,col){const x=p.ctx,k=DPR;x.beginPath();r.path.forEach((n,i)=>{const X=((px[n]-V.x)*p.s+p.C.x)*k,Y=(p.C.y-(py[n]-V.y)*p.s)*k;i?x.lineTo(X,Y):x.moveTo(X,Y)});x.lineWidth=wd*k;x.strokeStyle=col;x.stroke()}
+function origin(p,n){const x=p.ctx,k=DPR,X=((px[n]-V.x)*p.s+p.C.x)*k,Y=(p.C.y-(py[n]-V.y)*p.s)*k;x.beginPath();x.arc(X,Y,8*k,0,7);x.fillStyle='#fff';x.fill();x.beginPath();x.arc(X,Y,5.5*k,0,7);x.lineWidth=3*k;x.strokeStyle=css('--routecase');x.fill();x.stroke()}
+function pin(p,n){const x=p.ctx,k=DPR,X=((px[n]-V.x)*p.s+p.C.x)*k,Y=(p.C.y-(py[n]-V.y)*p.s)*k,cy=Y-18*k,r=9*k;
+ x.beginPath();x.moveTo(X,Y);x.lineTo(X+r*Math.cos(Math.PI/6),cy+r*Math.sin(Math.PI/6));x.arc(X,cy,r,Math.PI/6,Math.PI*5/6,true);x.closePath();
+ x.fillStyle=css('--pin');x.fill();x.lineWidth=1.5*k;x.strokeStyle='rgba(0,0,0,.35)';x.stroke();x.beginPath();x.arc(X,cy,3.5*k,0,7);x.fillStyle='#fff';x.fill()}
+function draw(){let busy=false;const now=performance.now();
+ for(const p of active()){if(!p.W||!p.H)continue;p.s=V.z*p.s0;if(p.dirty)drawBase(p);const x=p.ctx;x.setTransform(1,0,0,1,0,0);x.drawImage(p.base,0,0);x.lineJoin='round';x.lineCap='round';
+  if(R){const j=p.algo(),r=R[j],step=anim&&anim.dur>0?(now-anim.t0)/anim.dur*anim.max:Infinity,upto=Math.min(r.settled,Math.floor(step));dots(p,r,upto);x.drawImage(p.ov,0,0);
+   if(upto>=r.settled){
+    if(compare){if(r.found){line(p,r,6,css('--panel'));line(p,r,3.5,css(ALGOS[j].v))}}
+    else{R.forEach((q,i)=>{if(i!==sel&&q.found){line(p,q,7,css('--altcase'));line(p,q,5,css('--alt'))}});if(r.found){line(p,r,8,css('--routecase'));line(p,r,5.5,css('--route'))}}
+   }else busy=true}
+  overlays(p);if(S>=0)origin(p,S);if(T>=0)pin(p,T)}
+ bars(now);if(anim&&anim.dur>0&&now-anim.t0<anim.dur)busy=true;
+ if(busy){if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw()})}else anim=null}
+function label(x,t,X,Y,k){x.font=`500 ${12*k}px Roboto,system-ui,sans-serif`;x.textAlign='left';x.textBaseline='middle';x.lineJoin='round';x.lineWidth=3.5*k;x.strokeStyle=css('--land');x.strokeText(t,X,Y);x.fillStyle=css('--ink');x.globalAlpha=.8;x.fillText(t,X,Y);x.globalAlpha=1}
+function overlays(p){const x=p.ctx,k=DPR,s=p.s;
+ if($('#tglp').checked)for(const q of PL){if(!(q.big||N<20000||V.z>=2.2))continue;const X=((q.lon*cos0-V.x)*s+p.C.x)*k,Y=(p.C.y-(q.lat-V.y)*s)*k;if(X<-60||Y<-20||X>p.cv.width+60||Y>p.cv.height+20)continue;x.beginPath();x.arc(X,Y,3.5*k,0,7);x.fillStyle=css('--mute');x.fill();label(x,q.name,X+7*k,Y,k)}}
+const BR=[];
+function buildBars(){const box=$('#barrows');box.innerHTML='';BR.length=0;
+ ALGOS.forEach(a=>{const row=document.createElement('div');row.className='bar';
+  row.innerHTML=`<span class="bn">${a.name}</span><div class="track"><div class="fill" style="background:var(${a.v})"></div><span class="cnt">0</span></div>`;
+  box.appendChild(row);BR.push({f:row.querySelector('.fill'),n:row.querySelector('.cnt')})});$('#bars').hidden=false}
+// Bars share the dots' clock and a single linear scale: the longest bar spans the full width.
+function bars(now){if(!R)return;const mx=Math.max(1,...R.map(r=>r.settled)),step=anim&&anim.dur>0?(now-anim.t0)/anim.dur*anim.max:Infinity;
+ R.forEach((r,j)=>{const c=Math.min(r.settled,Math.floor(step));BR[j].f.style.setProperty('--f',c/mx);BR[j].n.textContent=c.toLocaleString()})}
+function coords(n){return`${lat[n].toFixed(4)}, ${lon[n].toFixed(4)}`}
+function fields(){const a=$('#fa'),b=$('#fb');a.textContent=S>=0?(Sname||coords(S)):'Choose a start on the map';a.classList.toggle('set',S>=0);b.textContent=T>=0?(Tname||coords(T)):'Choose a destination';b.classList.toggle('set',T>=0)}
+function cards(){const box=$('#routes');box.innerHTML='';const best=R[1].found?R[1].len:0;
+ ALGOS.forEach((a,j)=>{const r=R[j],b=document.createElement('button');b.className='rc'+(j===sel?' on':'');b.setAttribute('aria-pressed',j===sel);
+  const gap=j===0&&best?100*(r.len-best)/best:0,tag=j===0?(gap>.05?`+${gap.toFixed(1)}% longer`:'Same as shortest'):'Shortest';
+  b.innerHTML=`<span class="chip" style="background:var(${a.v})"></span><span><b>${r.found?fmt(r.len):'No route'}</b><span class="tag">${tag}</span></span><span class="nm">${a.name} · ${a.tag}</span><small>${r.found?fmtk(r.len)+' · ':''}${r.settled.toLocaleString()} explored${j?' · '+r.pushes.toLocaleString()+' heap pushes':''} · C++ search time: ${fmtTime(r.us)}</small>`;
+  b.onclick=()=>choose(j);box.appendChild(b)})}
+function choose(j){sel=j;for(const p of all){p.ov.getContext('2d').clearRect(0,0,p.ov.width,p.ov.height);p.drawn=0}
+ anim={t0:performance.now(),dur:+$('#speed').value,max:Math.max(1,...R.map(r=>r.settled))};cards();draw()}
+async function run(){if(S<0||T<0||!currentRegion||loading)return;const seq=++routeSeq;$('#namedbox').open=false;
+ R=null;anim=null;for(const p of all){p.ov.getContext('2d').clearRect(0,0,p.ov.width,p.ov.height);p.drawn=0}
+ cells.forEach(c=>c.lbl.textContent='');$('#bars').hidden=true;$('#sum').innerHTML='';
+ $('#routes').innerHTML='<div class="empty">Computing route with C++…</div>';
+ $('#status').textContent='Routing…';fields();draw();
+ let data;
+ try{const resp=await fetch(`/route?region=${encodeURIComponent(currentRegion)}&start=${S}&goal=${T}`);
+  if(!resp.ok){let msg=`HTTP ${resp.status}`;try{const err=await resp.json();if(err.error)msg=err.error}catch{}throw new Error(msg)}
+  data=await resp.json()}
+ catch(err){if(seq!==routeSeq)return;$('#status').textContent=`Routing failed: ${err.message}`;$('#routes').innerHTML='<div class="empty">Could not compute route.</div>';return}
+ if(seq!==routeSeq)return;
+ R=ALGOS.map(a=>{const r=data[a.id];return{found:r.found,path:r.path,len:r.path_length_m,settled:r.nodes_settled,order:r.settled_order,pushes:r.heap_pushes,us:r.time_us}});
+ buildBars();fields();const[b,d,a]=R,sm=$('#sum');sm.innerHTML='';
+ cells.forEach((c,j)=>{const r=R[j];c.lbl.textContent=`${r.found?fmt(r.len):'No route'} · ${r.settled.toLocaleString()} explored`});
+ if(d.found&&a.found){const add=t=>{const q=document.createElement('p');q.textContent=t;sm.appendChild(q)};
+  add(Math.abs(d.len-a.len)<=1e-6*Math.max(1,d.len)?'Dijkstra and A* found routes of the same length.':'Warning: Dijkstra and A* disagree, so the heuristic may be overestimating.');
+  add(`A* explored ${(100*(1-a.settled/Math.max(1,d.settled))).toFixed(0)}% fewer intersections than Dijkstra (${a.settled.toLocaleString()} vs ${d.settled.toLocaleString()}).`);
+  const gap=d.len>0?100*(b.len-d.len)/d.len:0;add(gap>.05?`BFS’s route is ${gap.toFixed(1)}% longer, because it counts road segments instead of distance.`:'BFS happened to find a shortest route this time. Try another pair.')}
+ else sm.textContent='No route exists between these two points.';
+ $('#status').textContent=compare?'Comparing all three searches side by side.':'Pick a route to see how that algorithm searched.';choose(compare?sel:2)}
+function clear(){++routeSeq;S=T=-1;Sname=Tname='';R=null;anim=null;for(const p of all){p.ov.getContext('2d').clearRect(0,0,p.ov.width,p.ov.height);p.drawn=0}cells.forEach(c=>c.lbl.textContent='');$('#sum').innerHTML='';$('#bars').hidden=true;
+ $('#routes').innerHTML='<div class="empty">Three algorithms will each find a route between your two points. Pick a route to see every intersection that algorithm explored.</div>';
+ $('#status').textContent='Click the map to set a start point.';fields();draw()}
+function click(p,cx,cy){if(!N||loading)return;const n=nearest(V.x+(cx-p.C.x)/p.s,V.y-(cy-p.C.y)/p.s);if(n<0)return;
+ if(S<0||T>=0){clear();S=n;fields();$('#status').textContent='Now click a destination.';draw()}else{T=n;Tname='';run()}}
+function zoomAt(p,f,cx,cy){const wx=V.x+(cx-p.C.x)/p.s,wy=V.y-(cy-p.C.y)/p.s;V.z=Math.max(.8,Math.min(60,V.z*f));p.s=V.z*p.s0;V.x=wx-(cx-p.C.x)/p.s;V.y=wy+(cy-p.C.y)/p.s;markAll()}
+for(const p of all){const cv=p.cv;let down=null;
+ cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);down={x:e.clientX,y:e.clientY,mx:0}});
+ cv.addEventListener('pointermove',e=>{if(!down)return;const dx=e.clientX-down.x,dy=e.clientY-down.y;down.mx+=Math.abs(dx)+Math.abs(dy);down.x=e.clientX;down.y=e.clientY;if(down.mx>6){V.x-=dx/p.s;V.y+=dy/p.s;markAll()}});
+ cv.addEventListener('pointerup',e=>{if(down&&down.mx<=6){const r=cv.getBoundingClientRect();click(p,e.clientX-r.left,e.clientY-r.top)}down=null});
+ cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect();zoomAt(p,Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top)},{passive:false})}
+const zoomBtn=f=>{const p=active()[0];zoomAt(p,f,p.C.x,p.C.y)};
+$('#zin').onclick=()=>zoomBtn(1.6);$('#zout').onclick=()=>zoomBtn(1/1.6);$('#clear').onclick=()=>{if(!loading)clear()};
+$('#swap').onclick=()=>{if(S>=0&&T>=0&&!loading){[S,T]=[T,S];[Sname,Tname]=[Tname,Sname];run()}};
+$('#rand').onclick=()=>{if(N<2||loading)return;for(let i=0;i<30;i++){const a=(Math.random()*N)|0,b=(Math.random()*N)|0;if(a===b||hav(a,b)<SPAN*.3)continue;S=a;T=b;Sname=Tname='';fit();run();return}};
+$('#speed').onchange=()=>{if(R)choose(sel)};
+$('#cmpbtn').onclick=()=>{compare=!compare;cmpEl.hidden=!compare;const b=$('#cmpbtn');b.setAttribute('aria-pressed',compare);b.classList.toggle('on',compare);
+ size();if(R){$('#status').textContent=compare?'Comparing all three searches side by side.':'Pick a route to see how that algorithm searched.';choose(sel)}};
+new ResizeObserver(size).observe(main.cv);new ResizeObserver(size).observe(cmpEl);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',markAll);
+new MutationObserver(markAll).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+async function setRegion(key){const seq=++loadSeq;loading=true;clear();$('#namedbox').hidden=true;
+ $('#rinfo').textContent='Loading…';$('#status').textContent='Loading…';
+ let data;
+ try{const resp=await fetch(`/data?region=${encodeURIComponent(key)}`);
+  if(!resp.ok){let msg=`HTTP ${resp.status}`;try{const err=await resp.json();if(err.error)msg=err.error}catch{}throw new Error(msg)}
+  data=await resp.json()}
+ catch(err){if(seq!==loadSeq)return;loading=false;$('#rinfo').textContent='Failed to load region.';$('#status').textContent=err.message;return}
+ if(seq!==loadSeq)return;
+ loadRegion(data);currentRegion=key;loading=false;
+ V.x=(minX+maxX)/2;V.y=(minY+maxY)/2;V.z=1;all.forEach(layoutPanel);clear();
+ $('#rinfo').textContent=`${N.toLocaleString()} intersections · ${M.toLocaleString()} directed road segments`;
+ buildNamed()}
+$('#region').onchange=e=>setRegion(e.target.value);
+function buildNamed(){const box=$('#named');box.innerHTML='';const by=Object.fromEntries(PL.map(p=>[p.k,p]));let c=0;
+ for(const r of ROUTES){const a=by[r[0]],b=by[r[1]];if(!a||!b||a.n===b.n)continue;c++;const km=hll(a.lat,a.lon,b.lat,b.lon)/1000,btn=document.createElement('button');btn.className='nr';
+  btn.innerHTML=`<b>${a.name} to ${b.name}</b><small>${km<15?'Short':km<45?'Medium':'Cross-state'} · ${km.toFixed(0)} km straight line${r[2]?' · '+r[2]:''}</small>`;
+  btn.onclick=()=>{if(loading)return;clear();S=a.n;T=b.n;Sname=a.name;Tname=b.name;fit();run()};box.appendChild(btn)}
+ $('#namedbox').hidden=!c;$('#namedbox').open=true}
+$('#tglp').onchange=()=>draw();
+DPR=Math.min(2,window.devicePixelRatio||1);setRegion($('#region').value);
+</script>
+</body>
+</html>

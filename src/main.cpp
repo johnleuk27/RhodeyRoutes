@@ -1,12 +1,15 @@
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
+#include <iomanip>
 #include <iostream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "components.h"
 #include "graph.h"
+#include "search.h"
 
 namespace {
 
@@ -29,12 +32,105 @@ std::size_t count_one_way(const rr::Graph& g) {
     return one_way;
 }
 
+int parse_node_id(const std::string& s, const char* label) {
+    std::size_t pos = 0;
+    int value = 0;
+    try {
+        value = std::stoi(s, &pos);
+    } catch (const std::exception&) {
+        throw std::runtime_error(std::string("invalid ") + label + " node id: \"" + s + "\"");
+    }
+    if (pos != s.size()) {
+        throw std::runtime_error(std::string("invalid ") + label + " node id: \"" + s + "\"");
+    }
+    return value;
+}
+
+void print_int_list(std::ostream& out, const std::vector<int>& ids) {
+    out << '[';
+    for (std::size_t i = 0; i < ids.size(); ++i) {
+        if (i > 0) out << ',';
+        out << ids[i];
+    }
+    out << ']';
+}
+
+void print_algorithm(std::ostream& out, const char* name, const rr::SearchResult& r,
+                     double time_us, bool trailing_comma) {
+    out << "  \"" << name << "\": {"
+        << "\"found\": " << (r.found ? "true" : "false") << ", "
+        << "\"path\": ";
+    print_int_list(out, r.path);
+    out << ", \"path_length_m\": " << std::fixed << std::setprecision(6) << r.path_length_m
+        << ", \"nodes_settled\": " << r.nodes_settled
+        << ", \"heap_pushes\": " << r.heap_pushes
+        << ", \"time_us\": " << std::fixed << std::setprecision(3) << time_us
+        << ", \"settled_order\": ";
+    print_int_list(out, r.settled_order);
+    out << (trailing_comma ? "},\n" : "}\n");
+}
+
+int route_nodes(const std::string& dir, const std::string& start_arg,
+                const std::string& goal_arg) {
+    const int start_id = parse_node_id(start_arg, "start");
+    const int goal_id = parse_node_id(goal_arg, "goal");
+    const rr::Graph g = rr::load_region(dir);
+    const int n = static_cast<int>(g.node_count());
+
+    if (start_id < 0 || start_id >= n) {
+        throw std::runtime_error("start node id out of range: " + std::to_string(start_id) +
+                                 " (region has " + std::to_string(n) + " nodes)");
+    }
+    if (goal_id < 0 || goal_id >= n) {
+        throw std::runtime_error("goal node id out of range: " + std::to_string(goal_id) +
+                                 " (region has " + std::to_string(n) + " nodes)");
+    }
+
+    auto run_timed = [&](rr::SearchResult (*fn)(const rr::Graph&, int, int),
+                         double& out_us) -> rr::SearchResult {
+        const auto t0 = std::chrono::steady_clock::now();
+        rr::SearchResult res = fn(g, start_id, goal_id);
+        const auto t1 = std::chrono::steady_clock::now();
+        out_us = std::chrono::duration<double, std::micro>(t1 - t0).count();
+        return res;
+    };
+
+    double bfs_us = 0.0, dijkstra_us = 0.0, astar_us = 0.0;
+    const rr::SearchResult bfs_res = run_timed(rr::bfs, bfs_us);
+    const rr::SearchResult dijkstra_res = run_timed(rr::dijkstra, dijkstra_us);
+    const rr::SearchResult astar_res = run_timed(rr::astar, astar_us);
+
+    std::cout << "{\n"
+              << "  \"start\": " << start_id << ",\n"
+              << "  \"goal\": " << goal_id << ",\n";
+    print_algorithm(std::cout, "bfs", bfs_res, bfs_us, true);
+    print_algorithm(std::cout, "dijkstra", dijkstra_res, dijkstra_us, true);
+    print_algorithm(std::cout, "astar", astar_res, astar_us, false);
+    std::cout << "}\n";
+    return 0;
+}
+
+void print_usage(const char* prog) {
+    std::cerr << "Usage:\n"
+              << "  " << prog << " [region_dir]\n"
+              << "  " << prog << " <region_dir> --nodes <start_id> <goal_id>\n";
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
-    const std::string dir = (argc > 1) ? argv[1] : "data/uri";
+    std::ios::sync_with_stdio(false);
 
     try {
+        if (argc == 5 && std::string(argv[2]) == "--nodes") {
+            return route_nodes(argv[1], argv[3], argv[4]);
+        }
+        if (argc > 2) {
+            print_usage(argv[0]);
+            return 1;
+        }
+
+        const std::string dir = (argc > 1) ? argv[1] : "data/uri";
         const auto start = std::chrono::steady_clock::now();
         const rr::Graph g = rr::load_region(dir);
         const auto stop = std::chrono::steady_clock::now();
