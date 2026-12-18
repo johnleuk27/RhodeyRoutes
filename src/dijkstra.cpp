@@ -4,8 +4,12 @@
 
 #include "search.h"
 #include "std_heap.h"
+#include "min_heap.h"
+
 
 namespace rr {
+
+using PQ = BinaryHeap;
 
 SearchResult dijkstra(const Graph& g, int start, int goal) {
     SearchResult result;
@@ -17,7 +21,7 @@ SearchResult dijkstra(const Graph& g, int start, int goal) {
     std::vector<int> parent(n, -1);
     std::vector<char> settled(n, 0);
 
-    StdHeap heap;
+    PQ heap;
     dist[start] = 0.0;
     heap.push(start, 0.0);
     ++result.heap_pushes;
