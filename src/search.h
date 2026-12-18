@@ -39,13 +39,14 @@ inline void build_path(const Graph& g, const std::vector<int>& parent,
         result.path.push_back(v);
         if (parent[v] != -1) result.path_length_m += edge_weight(g, parent[v], v);
     }
-    std::reverse(result.path.begin(), result.path.end());  // goal..start -> start..goal
+    std::reverse(result.path.begin(), result.path.end());  
     result.found = true;
 }
 
-SearchResult bfs(const Graph& g, int start, int goal);       // Nate
-SearchResult dijkstra(const Graph& g, int start, int goal);  // John
-SearchResult astar(const Graph& g, int start, int goal);     // John
+SearchResult bfs(const Graph& g, int start, int goal);      
+SearchResult dijkstra(const Graph& g, int start, int goal);  
+SearchResult astar(const Graph& g, int start, int goal);  
+SearchResult dijkstra_std(const Graph& g, int start, int goal);
 
 }  // namespace rr
 
