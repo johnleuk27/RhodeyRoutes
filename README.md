@@ -97,6 +97,31 @@ The argument is a region directory under `data/`, defaulting to `data/uri`. Path
 relative to the working directory, so run it from the repo root. It prints graph statistics and
 connectivity for that region.
 
+### Benchmark
+
+`src/bench_main.cpp` is a second program that runs all three algorithms over 500 random
+start/goal pairs per region and writes `benchmarks/results.csv`. It uses a fixed seed, so the
+pairs are identical on every run and for every algorithm.
+
+```sh
+g++ -std=c++17 -O2 -Wall -Wextra -o build/bench src/bench_main.cpp src/bfs.cpp src/dijkstra.cpp src/astar.cpp
+./build/bench
+python scripts/plot_results.py
+```
+
+On Windows with MinGW:
+
+```bat
+g++ -std=c++17 -O2 -Wall -Wextra -o build\bench.exe src\bench_main.cpp src\bfs.cpp src\dijkstra.cpp src\astar.cpp
+build\bench.exe
+python scripts\plot_results.py
+```
+
+`build/bench` also checks every pair for correctness — Dijkstra and A\* must agree on path
+length, BFS must never beat the optimal route, and every pair must be routable — and exits
+non-zero if any check fails. `scripts/plot_results.py` needs `pandas` and `matplotlib`, and
+writes the charts plus a summary table into `benchmarks/`.
+
 ## Status
 
 - [x] Repo structure
