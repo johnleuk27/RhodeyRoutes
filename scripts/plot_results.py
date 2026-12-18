@@ -19,9 +19,15 @@ import pandas as pd
 RESULTS = os.path.join("benchmarks", "results.csv")
 OUT_DIR = "benchmarks"
 
-# Smallest region first, so lines read left to right by graph size.
+# The three-way comparison. dijkstra_std is deliberately excluded: it is the
+# same algorithm as dijkstra, so it belongs only in the heap comparison.
 ALGORITHMS = ["bfs", "dijkstra", "astar"]
-LABELS = {"bfs": "BFS", "dijkstra": "Dijkstra", "astar": "A*"}
+LABELS = {
+    "bfs": "BFS",
+    "dijkstra": "Dijkstra",
+    "astar": "A*",
+    "dijkstra_std": "Dijkstra (StdHeap)",
+}
 COLORS = {"bfs": "tab:orange", "dijkstra": "tab:blue", "astar": "tab:green"}
 
 
@@ -122,6 +128,79 @@ def plot_bfs_ratio(df, order):
     return path, avg
 
 
+def plot_heap_comparison(df, order):
+    """Hand-written BinaryHeap vs std::priority_queue, same Dijkstra queries."""
+    heaps = {"dijkstra": "BinaryHeap (hand-written)", "dijkstra_std": "StdHeap (std::priority_queue)"}
+    missing = [key for key in heaps if key not in set(df["algorithm"])]
+    if missing:
+        print(f"\nskipping heap comparison: results.csv has no rows for {', '.join(missing)}")
+        return None, None
+
+    avg = {
+        key: df[df["algorithm"] == key]
+        .groupby("region", observed=True)["time_us"]
+        .mean()
+        .reindex(order)
+        for key in heaps
+    }
+
+    x = range(len(order))
+    width = 0.38
+    fig, ax = plt.subplots(figsize=(7.5, 5))
+    ax.bar(
+        [i - width / 2 for i in x],
+        avg["dijkstra"].values,
+        width,
+        label=heaps["dijkstra"],
+        color="tab:blue",
+    )
+    ax.bar(
+        [i + width / 2 for i in x],
+        avg["dijkstra_std"].values,
+        width,
+        label=heaps["dijkstra_std"],
+        color="tab:purple",
+    )
+
+    ax.set_xticks(list(x))
+    ax.set_xticklabels(order, rotation=15)
+    ax.set_yscale("log")
+    ax.set_ylabel("average Dijkstra runtime per query (microseconds)")
+    ax.set_title("Priority queue comparison (identical queries and pop order)")
+    ax.legend()
+    ax.grid(True, axis="y", which="both", alpha=0.3)
+    fig.tight_layout()
+    path = os.path.join(OUT_DIR, "heap_comparison.png")
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+    ratio = avg["dijkstra_std"] / avg["dijkstra"]  # >1 means BinaryHeap is faster
+    return path, (avg, ratio)
+
+
+def heap_table(df, order, heap_data):
+    if heap_data is None:
+        return
+    avg, ratio = heap_data
+
+    print("\n=== Dijkstra heap comparison (same pairs, same pop order) ===\n")
+    header = (
+        f"{'region':<16}{'BinaryHeap us':>15}{'StdHeap us':>13}"
+        f"{'StdHeap/Binary':>17}{'faster':>22}"
+    )
+    print(header)
+    print("-" * len(header))
+    for region in order:
+        binary = avg["dijkstra"][region]
+        std = avg["dijkstra_std"][region]
+        faster = "BinaryHeap" if binary < std else "StdHeap"
+        print(
+            f"{region:<16}{binary:>15,.1f}{std:>13,.1f}"
+            f"{ratio[region]:>16.2f}x{faster:>22}"
+        )
+    print("-" * len(header))
+
+
 def summary_table(df, order, bfs_ratio):
     grouped = df.groupby(["region", "algorithm"], observed=True).agg(
         nodes=("n_nodes", "first"),
@@ -172,12 +251,15 @@ def main():
     settled_png = plot_settled(df)
     runtime_png = plot_runtime(df)
     ratio_png, bfs_ratio = plot_bfs_ratio(df, order)
+    heap_png, heap_data = plot_heap_comparison(df, order)
 
     summary_table(df, order, bfs_ratio)
+    heap_table(df, order, heap_data)
 
     print("\nwrote:")
-    for path in (settled_png, runtime_png, ratio_png):
-        print(f"  {path}")
+    for path in (settled_png, runtime_png, ratio_png, heap_png):
+        if path:
+            print(f"  {path}")
 
 
 if __name__ == "__main__":

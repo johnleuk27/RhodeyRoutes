@@ -66,11 +66,15 @@ double time_fastest(SearchFn fn, const rr::Graph& g, int start, int goal,
 
 int main() {
     const char* regions[] = {"uri", "southkingstown", "washington", "ri"};
+
+    // Order matters: the checks below index these by position.
     const Algorithm algorithms[] = {
         {"bfs", &rr::bfs},
-        {"dijkstra", &rr::dijkstra},
+        {"dijkstra", &rr::dijkstra},          // hand-written BinaryHeap
         {"astar", &rr::astar},
+        {"dijkstra_std", &rr::dijkstra_std},  // same algorithm on StdHeap
     };
+    constexpr int kAlgorithms = static_cast<int>(sizeof(algorithms) / sizeof(algorithms[0]));
 
     std::ofstream csv("benchmarks/results.csv");
     if (!csv) {
@@ -84,6 +88,7 @@ int main() {
     int length_mismatches = 0;  // dijkstra vs astar
     int bfs_shorter = 0;        // bfs below optimal: impossible
     int not_found = 0;          // every region is one SCC, so all must resolve
+    int heap_divergence = 0;    // the two heaps must pop in the same order
     std::vector<std::string> failures;
 
     for (const char* region : regions) {
@@ -107,9 +112,9 @@ int main() {
             const int goal = pairs[i].second;
             const double straight_m = rr::haversine_m(g.nodes[start], g.nodes[goal]);
 
-            rr::SearchResult results[3];
-            double micros[3];
-            for (int a = 0; a < 3; ++a) {
+            rr::SearchResult results[kAlgorithms];
+            double micros[kAlgorithms];
+            for (int a = 0; a < kAlgorithms; ++a) {
                 micros[a] = time_fastest(algorithms[a].run, g, start, goal, results[a]);
 
                 const rr::SearchResult& r = results[a];
@@ -124,8 +129,9 @@ int main() {
             const rr::SearchResult& bfs_r = results[0];
             const rr::SearchResult& dij_r = results[1];
             const rr::SearchResult& ast_r = results[2];
+            const rr::SearchResult& std_r = results[3];
 
-            for (int a = 0; a < 3; ++a) {
+            for (int a = 0; a < kAlgorithms; ++a) {
                 if (!results[a].found) {
                     ++not_found;
                     char msg[256];
@@ -147,6 +153,23 @@ int main() {
                 failures.emplace_back(msg);
             }
 
+            // Both heaps break ties on the lower node index and run the same
+            // templated search, so they must pop in exactly the same order.
+            // Any difference here means the two heaps are not equivalent.
+            if (dij_r.nodes_settled != std_r.nodes_settled ||
+                dij_r.heap_pushes != std_r.heap_pushes ||
+                std::fabs(dij_r.path_length_m - std_r.path_length_m) > 1e-6) {
+                ++heap_divergence;
+                char msg[320];
+                std::snprintf(msg, sizeof(msg),
+                              "%s pair %zu (%d -> %d): BinaryHeap settled %zu/pushes %zu/%.6f m"
+                              " vs StdHeap settled %zu/pushes %zu/%.6f m",
+                              region, i, start, goal, dij_r.nodes_settled, dij_r.heap_pushes,
+                              dij_r.path_length_m, std_r.nodes_settled, std_r.heap_pushes,
+                              std_r.path_length_m);
+                failures.emplace_back(msg);
+            }
+
             if (bfs_r.found && dij_r.found && bfs_r.path_length_m < dij_r.path_length_m - 1e-6) {
                 ++bfs_shorter;
                 char msg[256];
@@ -165,6 +188,7 @@ int main() {
     std::printf("  dijkstra vs astar length mismatches : %d\n", length_mismatches);
     std::printf("  bfs shorter than optimal            : %d\n", bfs_shorter);
     std::printf("  results with found == false         : %d\n", not_found);
+    std::printf("  BinaryHeap vs StdHeap divergence    : %d\n", heap_divergence);
 
     if (failures.empty()) {
         std::printf("  all checks passed\n");
