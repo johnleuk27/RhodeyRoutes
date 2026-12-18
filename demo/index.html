@@ -38,10 +38,14 @@ body{background:var(--land);color:var(--ink);font:400 14px/1.45 Roboto,system-ui
 #swap{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:32px;height:32px;padding:0;border-radius:50%}
 button,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:6px 14px;cursor:pointer}
 button:hover,select:hover{background:var(--hover)}
+button:disabled{opacity:.45;cursor:default}
+button:disabled:hover{background:var(--panel)}
 button:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 12px 8px}
 .row label{margin-left:auto;color:var(--mute);font-size:13px}
 .row select{border-radius:8px;padding:5px 8px}
+#pausebtn{padding:5px 12px;font-size:13px}
+#pausebtn[hidden]{display:none}
 #routes{border-top:1px solid var(--line);margin-top:6px}
 .empty{padding:16px;color:var(--mute)}
 .rc{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-left:4px solid transparent;border-radius:0;padding:12px 16px 12px 12px;background:var(--panel)}
@@ -64,6 +68,12 @@ button.on{background:var(--sel);border-color:var(--blue);color:var(--blue)}
 .zoom{z-index:3;position:absolute;right:12px;bottom:28px;display:grid;background:var(--panel);border-radius:8px;box-shadow:var(--shadow);overflow:hidden}
 .zoom button{border:0;border-radius:0;width:40px;height:40px;padding:0;font-size:22px;line-height:1}
 .zoom button+button{border-top:1px solid var(--line)}
+.compass{z-index:3;position:absolute;right:12px;top:12px;width:64px;height:64px;border-radius:50%;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);display:grid;place-items:center;pointer-events:none;user-select:none}
+.compass svg{width:100%;height:100%;display:block}
+.cmp:not([hidden])~.compass{top:56px}
+.pbadge{z-index:3;position:absolute;left:calc(50% + 192px);top:14px;transform:translateX(-50%);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:999px;box-shadow:var(--shadow);padding:6px 14px;font-size:13px;font-weight:500;pointer-events:none;white-space:nowrap}
+.pbadge[hidden]{display:none}
+.cmp:not([hidden])~.pbadge{top:56px}
 .opts{display:flex;flex-wrap:wrap;gap:4px 16px;padding:2px 16px 8px;color:var(--mute);font-size:13px}
 .opts label{display:flex;gap:6px;align-items:center;cursor:pointer}
 .named{border-top:1px solid var(--line);margin-top:6px}.named[hidden]{display:none}
@@ -77,11 +87,12 @@ button.on{background:var(--sel);border-color:var(--blue);color:var(--blue)}
 .track{display:flex;align-items:center;height:20px}
 .fill{flex:none;height:100%;min-width:2px;border-radius:4px;width:calc((100% - 76px)*var(--f,0))}
 .cnt{margin-left:8px;font-weight:500;white-space:nowrap}
-.hist{padding:12px 12px 6px;border-top:1px solid var(--line)}.hist[hidden]{display:none}
-.hh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px 8px}
-.hh span{font-weight:500}
+.hist{border-top:1px solid var(--line)}.hist[hidden]{display:none}
+.hist summary{padding:10px 16px;cursor:pointer;font-weight:500}
+.hist summary small{color:var(--mute);font-weight:400;margin-left:4px}
+.hh{display:flex;justify-content:flex-end;padding:0 12px 6px}
 .hh button{padding:3px 10px;font-size:12px}
-.hwrap{overflow-x:auto}
+.hwrap{overflow-x:auto;padding:0 12px 6px}
 .ht{width:100%;border-collapse:collapse;font-size:11px;line-height:1.3}
 .ht th,.ht td{padding:5px 3px;border-top:1px solid var(--line);vertical-align:top;text-align:right;white-space:nowrap}
 .ht th{color:var(--mute);font-weight:500;border-top:0;padding-top:2px}
@@ -91,6 +102,10 @@ button.on{background:var(--sel);border-color:var(--blue);color:var(--blue)}
 @media (max-width:760px){
  .panel{left:0;right:0;top:auto;bottom:0;width:auto;max-height:46%;border-radius:16px 16px 0 0}
  .zoom{bottom:auto;top:12px}
+ .compass{right:60px;width:54px;height:54px}
+ .cmp:not([hidden])~.compass{top:48px;right:60px}
+ .pbadge{left:12px;transform:none;top:12px;font-size:12px;padding:5px 10px}
+ .cmp:not([hidden])~.pbadge{top:48px}
  .cmp{inset:0 0 auto 0;height:54%}
  .lbl{left:4px;right:4px;top:4px;padding:4px 6px}.lbl small{display:none}
 }
@@ -109,16 +124,38 @@ button.on{background:var(--sel);border-color:var(--blue);color:var(--blue)}
   <button id="swap" aria-label="Swap start and destination">⇅</button></div>
  <div class="towns" id="townsbox"><label><span>From</span><select id="tfrom" aria-label="From"><option value="">Choose…</option></select></label><label><span>To</span><select id="tto" aria-label="To"><option value="">Choose…</option></select></label></div>
  <div class="row"><button id="rand">Random route</button><button id="clear">Clear</button><button id="cmpbtn" aria-pressed="false">Compare all</button>
-  <label>Animation <select id="speed"><option value="6000">Slow</option><option value="3000" selected>Normal</option><option value="0">Instant</option></select></label></div>
+  <label>Animation <select id="speed"><option value="6000">Slow</option><option value="3000" selected>Normal</option><option value="0">Instant</option></select></label><button id="pausebtn" type="button" aria-pressed="false" disabled>Pause</button></div>
  <div class="opts"><label><input type="checkbox" id="tglp" checked> Place names</label></div>
  <details class="named" id="namedbox" open><summary>Named routes</summary><div id="named"></div></details>
  <div id="routes"><div class="empty">Three algorithms will each find a route between your two points. Pick a route to see every intersection that algorithm explored.</div></div>
  <div class="bars" id="bars" hidden role="group" aria-label="Intersections explored by each algorithm"><div class="bh">Intersections explored</div><div id="barrows"></div></div>
- <div class="hist" id="hist" hidden><div class="hh"><span>Routes tried</span><button id="clrhist" type="button">Clear history</button></div><div class="hwrap"><table class="ht" aria-label="Routes tried this session"><thead><tr><th>From → To</th><th title="Region">Reg</th><th title="Shortest route length">Len</th><th title="BFS nodes explored">BFS</th><th title="Dijkstra nodes explored">Dij</th><th title="A* nodes explored">A*</th><th title="A* % fewer nodes explored than Dijkstra">Fewer</th></tr></thead><tbody id="histrows"></tbody></table></div></div>
+ <details class="hist" id="hist" hidden><summary>Routes tried<small id="histcnt"></small></summary><div class="hh"><button id="clrhist" type="button">Clear history</button></div><div class="hwrap"><table class="ht" aria-label="Routes tried this session"><thead><tr><th>From → To</th><th title="Region">Reg</th><th title="Shortest route length">Len</th><th title="BFS nodes explored">BFS</th><th title="Dijkstra nodes explored">Dij</th><th title="A* nodes explored">A*</th><th title="A* % fewer nodes explored than Dijkstra">Fewer</th></tr></thead><tbody id="histrows"></tbody></table></div></details>
  <div class="note" id="sum"></div>
  <p class="attr">Road data © OpenStreetMap contributors · Routing computed by our C++ implementation.</p>
 </aside>
 <div class="cmp" id="cmp" hidden></div>
+<div class="compass" aria-hidden="true"><svg viewBox="0 0 68 68" fill="none">
+ <circle cx="34" cy="34" r="29" stroke="var(--line)" stroke-width="1"/>
+ <circle cx="34" cy="34" r="14.5" stroke="var(--line)" stroke-width=".75" stroke-dasharray="1.5 2.5"/>
+ <g stroke="var(--mute)" stroke-width="1" stroke-linecap="round" opacity=".55">
+  <line x1="51.7" y1="16.3" x2="54.2" y2="13.8"/><line x1="51.7" y1="51.7" x2="54.2" y2="54.2"/>
+  <line x1="16.3" y1="51.7" x2="13.8" y2="54.2"/><line x1="16.3" y1="16.3" x2="13.8" y2="13.8"/>
+ </g>
+ <polygon points="34,34 45.5,34 34,31.2" fill="var(--mute)" opacity=".38"/>
+ <polygon points="34,34 45.5,34 34,36.8" fill="var(--mute)" opacity=".22"/>
+ <polygon points="34,34 22.5,34 34,31.2" fill="var(--mute)" opacity=".22"/>
+ <polygon points="34,34 22.5,34 34,36.8" fill="var(--mute)" opacity=".38"/>
+ <polygon points="34,17.5 30,34 34,34" fill="var(--pin)"/>
+ <polygon points="34,17.5 38,34 34,34" fill="var(--pin)" opacity=".72"/>
+ <polygon points="34,50.5 30,34 34,34" fill="var(--mute)" opacity=".36"/>
+ <polygon points="34,50.5 38,34 34,34" fill="var(--mute)" opacity=".6"/>
+ <circle cx="34" cy="34" r="2.3" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.2"/>
+ <text x="34" y="10.2" text-anchor="middle" dominant-baseline="central" font-size="9.5" font-weight="700" fill="var(--pin)">N</text>
+ <text x="58" y="34.2" text-anchor="middle" dominant-baseline="central" font-size="8" font-weight="600" fill="var(--mute)">E</text>
+ <text x="34" y="58.2" text-anchor="middle" dominant-baseline="central" font-size="8" font-weight="600" fill="var(--mute)">S</text>
+ <text x="10" y="34.2" text-anchor="middle" dominant-baseline="central" font-size="8" font-weight="600" fill="var(--mute)">W</text>
+</svg></div>
+<div class="pbadge" id="pbadge" hidden role="status" aria-live="polite">Paused (Space to resume)</div>
 <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
 </div>
 <script>
@@ -152,7 +189,7 @@ function hll(a,b,c,d){const R=6371000,k=Math.PI/180,la=a*k,lb=c*k,dl=lb-la,dn=(d
 // ---- UI (Google Maps-style, with side-by-side compare mode) ----
 const $=s=>document.querySelector(s),cmpEl=$('#cmp');
 const ALGOS=[{id:'bfs',name:'BFS',tag:'Fewest road segments',v:'--bfs'},{id:'dijkstra',name:'Dijkstra',tag:'Searches in every direction',v:'--dij'},{id:'astar',name:'A*',tag:'Steered toward the goal',v:'--ast'}];
-const V={x:0,y:0,z:1};let Sname='',Tname='',S=-1,T=-1,R=null,sel=2,anim=null,DPR=1,compare=false,raf=0,currentRegion='',loading=false,loadSeq=0,routeSeq=0;
+const V={x:0,y:0,z:1};let Sname='',Tname='',S=-1,T=-1,R=null,sel=2,anim=null,paused=false,DPR=1,compare=false,raf=0,currentRegion='',loading=false,loadSeq=0,routeSeq=0;
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const fmt=m=>`${(m/1609.344).toFixed(1)} mi`,fmtk=m=>`${(m/1000).toFixed(1)} km`,fmtTime=us=>us<1000?`${us<100?us.toFixed(1):Math.round(us)} µs`:`${(us/1000).toFixed(us<10000?2:1)} ms`;
 const mk=(cv,algo)=>({cv,ctx:cv.getContext('2d'),base:document.createElement('canvas'),ov:document.createElement('canvas'),C:{x:0,y:0},s0:1,s:1,W:0,H:0,dirty:true,drawn:0,algo});
@@ -182,16 +219,28 @@ function origin(p,n){const x=p.ctx,k=DPR,X=((px[n]-V.x)*p.s+p.C.x)*k,Y=(p.C.y-(p
 function pin(p,n){const x=p.ctx,k=DPR,X=((px[n]-V.x)*p.s+p.C.x)*k,Y=(p.C.y-(py[n]-V.y)*p.s)*k,cy=Y-18*k,r=9*k;
  x.beginPath();x.moveTo(X,Y);x.lineTo(X+r*Math.cos(Math.PI/6),cy+r*Math.sin(Math.PI/6));x.arc(X,cy,r,Math.PI/6,Math.PI*5/6,true);x.closePath();
  x.fillStyle=css('--pin');x.fill();x.lineWidth=1.5*k;x.strokeStyle='rgba(0,0,0,.35)';x.stroke();x.beginPath();x.arc(X,cy,3.5*k,0,7);x.fillStyle='#fff';x.fill()}
-function draw(){let busy=false;const now=performance.now();
+function stopRaf(){if(raf){cancelAnimationFrame(raf);raf=0}}
+function animStep(now){if(!anim||anim.dur<=0)return Infinity;return((paused?anim.el:now-anim.t0)/anim.dur)*anim.max}
+function syncPause(){const btn=$('#pausebtn'),instant=+$('#speed').value===0,activeAnim=!!(anim&&anim.dur>0&&!instant);
+ if(!activeAnim)paused=false;
+ btn.hidden=instant;btn.disabled=!activeAnim;btn.textContent=paused?'Resume':'Pause';
+ btn.setAttribute('aria-pressed',paused);btn.classList.toggle('on',paused);$('#pbadge').hidden=!paused}
+function resetPause(){paused=false;stopRaf();syncPause()}
+function togglePause(){if(!anim||anim.dur<=0||+$('#speed').value===0)return;
+ const now=performance.now();
+ if(paused){anim.t0=now-anim.el;paused=false;syncPause();draw()}
+ else{anim.el=Math.min(anim.dur,Math.max(0,now-anim.t0));paused=true;stopRaf();syncPause();draw()}}
+function draw(){let busy=false;const now=performance.now(),step=animStep(now);
  for(const p of active()){if(!p.W||!p.H)continue;p.s=V.z*p.s0;if(p.dirty)drawBase(p);const x=p.ctx;x.setTransform(1,0,0,1,0,0);x.drawImage(p.base,0,0);x.lineJoin='round';x.lineCap='round';
-  if(R){const j=p.algo(),r=R[j],step=anim&&anim.dur>0?(now-anim.t0)/anim.dur*anim.max:Infinity,upto=Math.min(r.settled,Math.floor(step));dots(p,r,upto);x.drawImage(p.ov,0,0);
+  if(R){const j=p.algo(),r=R[j],upto=Math.min(r.settled,Math.floor(step));dots(p,r,upto);x.drawImage(p.ov,0,0);
    if(upto>=r.settled){
     if(compare){if(r.found){line(p,r,6,css('--panel'));line(p,r,3.5,css(ALGOS[j].v))}}
     else{R.forEach((q,i)=>{if(i!==sel&&q.found){line(p,q,7,css('--altcase'));line(p,q,5,css('--alt'))}});if(r.found){line(p,r,8,css('--routecase'));line(p,r,5.5,css('--route'))}}
    }else busy=true}
   overlays(p);if(S>=0)origin(p,S);if(T>=0)pin(p,T)}
- bars(now);if(anim&&anim.dur>0&&now-anim.t0<anim.dur)busy=true;
- if(busy){if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw()})}else anim=null}
+ bars(step);if(anim&&anim.dur>0&&(paused?anim.el:now-anim.t0)<anim.dur)busy=true;
+ if(paused)return;
+ if(busy){if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw()})}else if(anim){anim=null;syncPause()}}
 function label(x,t,X,Y,k,al='left'){x.font=`500 ${12*k}px Roboto,system-ui,sans-serif`;x.textAlign=al;x.textBaseline='middle';x.lineJoin='round';x.lineWidth=3.5*k;x.strokeStyle=css('--land');x.strokeText(t,X,Y);x.fillStyle=css('--ink');x.globalAlpha=.8;x.fillText(t,X,Y);x.globalAlpha=1}
 function overlays(p){const x=p.ctx,k=DPR,s=p.s;
  if($('#tglp').checked)for(const q of PL){if(!(q.big||N<20000||V.z>=2.2))continue;const X=((q.lon*cos0-V.x)*s+p.C.x)*k,Y=(p.C.y-(q.lat-V.y)*s)*k;if(X<-60||Y<-20||X>p.cv.width+60||Y>p.cv.height+20)continue;x.beginPath();x.arc(X,Y,3.5*k,0,7);x.fillStyle=css('--mute');x.fill();const left=q.k==='providence';label(x,q.name,left?X-7*k:X+7*k,Y,k,left?'right':'left')}}
@@ -201,7 +250,7 @@ function buildBars(){const box=$('#barrows');box.innerHTML='';BR.length=0;
   row.innerHTML=`<span class="bn">${a.name}</span><div class="track"><div class="fill" style="background:var(${a.v})"></div><span class="cnt">0</span></div>`;
   box.appendChild(row);BR.push({f:row.querySelector('.fill'),n:row.querySelector('.cnt')})});$('#bars').hidden=false}
 // Bars share the dots' clock and a single linear scale: the longest bar spans the full width.
-function bars(now){if(!R)return;const mx=Math.max(1,...R.map(r=>r.settled)),step=anim&&anim.dur>0?(now-anim.t0)/anim.dur*anim.max:Infinity;
+function bars(step){if(!R)return;const mx=Math.max(1,...R.map(r=>r.settled));
  R.forEach((r,j)=>{const c=Math.min(r.settled,Math.floor(step));BR[j].f.style.setProperty('--f',c/mx);BR[j].n.textContent=c.toLocaleString()})}
 function coords(n){return`${lat[n].toFixed(4)}, ${lon[n].toFixed(4)}`}
 function fields(){const a=$('#fa'),b=$('#fb');a.textContent=S>=0?(Sname||coords(S)):'Choose a start on the map';a.classList.toggle('set',S>=0);b.textContent=T>=0?(Tname||coords(T)):'Choose a destination';b.classList.toggle('set',T>=0)}
@@ -211,15 +260,16 @@ function cards(){const box=$('#routes');box.innerHTML='';const best=R[1].found?R
   b.innerHTML=`<span class="chip" style="background:var(${a.v})"></span><span><b>${r.found?fmt(r.len):'No route'}</b><span class="tag">${tag}</span></span><span class="nm">${a.name} · ${a.tag}</span><small>${r.found?fmtk(r.len)+' · ':''}${r.settled.toLocaleString()} explored${j?' · '+r.pushes.toLocaleString()+' heap pushes':''} · C++ search time: ${fmtTime(r.us)}</small>`;
   b.onclick=()=>choose(j);box.appendChild(b)})}
 function choose(j){sel=j;for(const p of all){p.ov.getContext('2d').clearRect(0,0,p.ov.width,p.ov.height);p.drawn=0}
- anim={t0:performance.now(),dur:+$('#speed').value,max:Math.max(1,...R.map(r=>r.settled))};cards();draw()}
+ anim={t0:performance.now(),dur:+$('#speed').value,max:Math.max(1,...R.map(r=>r.settled)),el:0};resetPause();cards();draw()}
 const HIST=[],REGLBL={uri:'URI',sk:'SK',wash:'Wash',ri:'RI'};
-function renderHist(){const tb=$('#histrows');tb.innerHTML='';$('#hist').hidden=!HIST.length;
+function renderHist(){const tb=$('#histrows'),box=$('#hist');tb.innerHTML='';box.hidden=!HIST.length;$('#histcnt').textContent=HIST.length?`(${HIST.length})`:'';
+ if(!HIST.length)box.open=false;
  for(const h of HIST){const tr=document.createElement('tr');
   for(const val of [h.route,h.reg,h.len,h.bfs,h.dij,h.ast,h.pct]){const td=document.createElement('td');td.textContent=val;tr.appendChild(td)}
   tb.appendChild(tr)}}
 $('#clrhist').onclick=()=>{HIST.length=0;renderHist()};
 async function run(){if(S<0||T<0||!currentRegion||loading)return;const seq=++routeSeq,fromLbl=Sname||coords(S),toLbl=Tname||coords(T),regKey=currentRegion;$('#namedbox').open=false;
- R=null;anim=null;for(const p of all){p.ov.getContext('2d').clearRect(0,0,p.ov.width,p.ov.height);p.drawn=0}
+ R=null;anim=null;resetPause();for(const p of all){p.ov.getContext('2d').clearRect(0,0,p.ov.width,p.ov.height);p.drawn=0}
  cells.forEach(c=>c.lbl.textContent='');$('#bars').hidden=true;$('#sum').innerHTML='';
  $('#routes').innerHTML='<div class="empty">Computing route with C++…</div>';
  $('#status').textContent='Routing…';fields();draw();
@@ -240,7 +290,7 @@ async function run(){if(S<0||T<0||!currentRegion||loading)return;const seq=++rou
   const gap=d.len>0?100*(b.len-d.len)/d.len:0;add(gap>.05?`BFS’s route is ${gap.toFixed(1)}% longer, because it counts road segments instead of distance.`:'BFS happened to find a shortest route this time. Try another pair.')}
  else sm.textContent='No route exists between these two points.';
  $('#status').textContent=compare?'Comparing all three searches side by side.':'Pick a route to see how that algorithm searched.';choose(compare?sel:2)}
-function clear(){++routeSeq;S=T=-1;Sname=Tname='';R=null;anim=null;for(const p of all){p.ov.getContext('2d').clearRect(0,0,p.ov.width,p.ov.height);p.drawn=0}cells.forEach(c=>c.lbl.textContent='');$('#sum').innerHTML='';$('#bars').hidden=true;
+function clear(){++routeSeq;S=T=-1;Sname=Tname='';R=null;anim=null;resetPause();for(const p of all){p.ov.getContext('2d').clearRect(0,0,p.ov.width,p.ov.height);p.drawn=0}cells.forEach(c=>c.lbl.textContent='');$('#sum').innerHTML='';$('#bars').hidden=true;
  $('#tfrom').value='';$('#tto').value='';
  $('#routes').innerHTML='<div class="empty">Three algorithms will each find a route between your two points. Pick a route to see every intersection that algorithm explored.</div>';
  $('#status').textContent='Click the map to set a start point.';fields();draw()}
@@ -256,7 +306,11 @@ const zoomBtn=f=>{const p=active()[0];zoomAt(p,f,p.C.x,p.C.y)};
 $('#zin').onclick=()=>zoomBtn(1.6);$('#zout').onclick=()=>zoomBtn(1/1.6);$('#clear').onclick=()=>{if(!loading)clear()};
 $('#swap').onclick=()=>{if(S>=0&&T>=0&&!loading){[S,T]=[T,S];[Sname,Tname]=[Tname,Sname];const tf=$('#tfrom'),tt=$('#tto');[tf.value,tt.value]=[tt.value,tf.value];run()}};
 $('#rand').onclick=()=>{if(N<2||loading)return;for(let i=0;i<30;i++){const a=(Math.random()*N)|0,b=(Math.random()*N)|0;if(a===b||hav(a,b)<SPAN*.3)continue;clear();S=a;T=b;Sname=Tname='';fit();run();return}};
-$('#speed').onchange=()=>{if(R)choose(sel)};
+$('#speed').onchange=()=>{if(R)choose(sel);else syncPause()};
+$('#pausebtn').onclick=togglePause;
+window.addEventListener('keydown',e=>{if((e.code!=='Space'&&e.key!==' ')||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
+ const el=document.activeElement;if(el&&(/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)||el.isContentEditable))return;
+ e.preventDefault();togglePause()});
 $('#cmpbtn').onclick=()=>{compare=!compare;cmpEl.hidden=!compare;const b=$('#cmpbtn');b.setAttribute('aria-pressed',compare);b.classList.toggle('on',compare);
  size();if(R){$('#status').textContent=compare?'Comparing all three searches side by side.':'Pick a route to see how that algorithm searched.';choose(sel)}};
 new ResizeObserver(size).observe(main.cv);new ResizeObserver(size).observe(cmpEl);
