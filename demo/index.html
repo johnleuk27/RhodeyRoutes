@@ -26,6 +26,9 @@ body{background:var(--land);color:var(--ink);font:400 14px/1.45 Roboto,system-ui
 #rinfo{padding-bottom:4px}
 .sub{padding:0 16px 10px;color:var(--mute);font-size:13px}
 .fields{position:relative;margin:0 12px;padding-left:28px;display:grid;gap:8px}
+.towns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 12px 0}
+.towns label{display:grid;gap:2px;color:var(--mute);font-size:12px;min-width:0}
+.towns select{width:100%;border-radius:8px;padding:6px 8px;font-size:13px;min-width:0}
 .f{border:1px solid var(--line);border-radius:8px;padding:9px 40px 9px 12px;min-height:40px;color:var(--mute)}
 .f.set{color:var(--ink)}
 .rail{position:absolute;left:4px;top:12px;bottom:12px;width:16px;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
@@ -93,6 +96,7 @@ button.on{background:var(--sel);border-color:var(--blue);color:var(--blue)}
  <div class="fields"><div class="rail"><i class="o"></i><i class="m"></i><i class="d"></i></div>
   <div class="f" id="fa">Choose a start on the map</div><div class="f" id="fb">Choose a destination</div>
   <button id="swap" aria-label="Swap start and destination">⇅</button></div>
+ <div class="towns" id="townsbox"><label><span>From</span><select id="tfrom" aria-label="From"><option value="">Choose…</option></select></label><label><span>To</span><select id="tto" aria-label="To"><option value="">Choose…</option></select></label></div>
  <div class="row"><button id="rand">Random route</button><button id="clear">Clear</button><button id="cmpbtn" aria-pressed="false">Compare all</button>
   <label>Animation <select id="speed"><option value="6000">Slow</option><option value="3000" selected>Normal</option><option value="0">Instant</option></select></label></div>
  <div class="opts"><label><input type="checkbox" id="tglp" checked> Place names</label></div>
@@ -106,7 +110,7 @@ button.on{background:var(--sel);border-color:var(--blue);color:var(--blue)}
 <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
 </div>
 <script>
-const PLACES=[{"k": "providence", "name": "Providence", "lat": 41.824, "lon": -71.4128, "big": 1}, {"k": "cranston", "name": "Cranston", "lat": 41.7798, "lon": -71.4373, "big": 0}, {"k": "warwick", "name": "Warwick", "lat": 41.7001, "lon": -71.4162, "big": 1}, {"k": "westerly", "name": "Westerly", "lat": 41.3776, "lon": -71.8273, "big": 1}, {"k": "woonsocket", "name": "Woonsocket", "lat": 42.0029, "lon": -71.5148, "big": 1}, {"k": "newport", "name": "Newport", "lat": 41.4901, "lon": -71.3128, "big": 1}, {"k": "bristol", "name": "Bristol", "lat": 41.677, "lon": -71.2662, "big": 0}, {"k": "jamestown", "name": "Jamestown", "lat": 41.4968, "lon": -71.3678, "big": 0}, {"k": "narragansett", "name": "Narragansett Pier", "lat": 41.4318, "lon": -71.459, "big": 0}, {"k": "wakefield", "name": "Wakefield", "lat": 41.4373, "lon": -71.5001, "big": 0}, {"k": "kingston", "name": "Kingston Station", "lat": 41.4878, "lon": -71.5413, "big": 0}, {"k": "uri", "name": "URI campus", "lat": 41.483, "lon": -71.528, "big": 0}],ROUTES=[["cranston", "providence"], ["warwick", "providence"], ["providence", "newport"], ["bristol", "newport", "Uses the Mt. Hope Bridge"], ["jamestown", "newport", "Uses the Newport Bridge"], ["warwick", "bristol", "Crosses the bay: no bridge on the straight line"], ["providence", "westerly"], ["westerly", "woonsocket"], ["uri", "narragansett"], ["westerly", "narragansett"], ["kingston", "uri"], ["uri", "wakefield"]];
+const PLACES=[{"k": "barrington", "name": "Barrington", "lat": 41.74077, "lon": -71.30846, "big": 0}, {"k": "bristol", "name": "Bristol", "lat": 41.67705, "lon": -71.26616, "big": 0}, {"k": "burrillville", "name": "Burrillville", "lat": 41.96998, "lon": -71.69779, "big": 0}, {"k": "central_falls", "name": "Central Falls", "lat": 41.88737, "lon": -71.38765, "big": 0}, {"k": "charlestown", "name": "Charlestown", "lat": 41.39535, "lon": -71.67218, "big": 0}, {"k": "coventry", "name": "Coventry", "lat": 41.7001, "lon": -71.68284, "big": 1}, {"k": "cranston", "name": "Cranston", "lat": 41.77959, "lon": -71.43668, "big": 1}, {"k": "cumberland", "name": "Cumberland", "lat": 41.96677, "lon": -71.43284, "big": 1}, {"k": "east_greenwich", "name": "East Greenwich", "lat": 41.66038, "lon": -71.45589, "big": 0}, {"k": "east_providence", "name": "East Providence", "lat": 41.81941, "lon": -71.37626, "big": 1}, {"k": "exeter", "name": "Exeter", "lat": 41.57748, "lon": -71.53769, "big": 0}, {"k": "foster", "name": "Foster", "lat": 41.85378, "lon": -71.75838, "big": 0}, {"k": "glocester", "name": "Glocester", "lat": 41.91043, "lon": -71.71764, "big": 0}, {"k": "hopkinton", "name": "Hopkinton", "lat": 41.45944, "lon": -71.7803, "big": 0}, {"k": "jamestown", "name": "Jamestown", "lat": 41.49705, "lon": -71.36728, "big": 0}, {"k": "johnston", "name": "Johnston", "lat": 41.83104, "lon": -71.54121, "big": 0}, {"k": "lincoln", "name": "Lincoln", "lat": 41.95292, "lon": -71.46639, "big": 0}, {"k": "little_compton", "name": "Little Compton", "lat": 41.51011, "lon": -71.17116, "big": 0}, {"k": "middletown", "name": "Middletown", "lat": 41.54566, "lon": -71.29144, "big": 0}, {"k": "narragansett", "name": "Narragansett", "lat": 41.43256, "lon": -71.45798, "big": 0}, {"k": "new_shoreham", "name": "New Shoreham", "lat": 41.17221, "lon": -71.5573, "big": 0}, {"k": "newport", "name": "Newport", "lat": 41.48998, "lon": -71.31377, "big": 1}, {"k": "north_kingstown", "name": "North Kingstown", "lat": 41.55143, "lon": -71.46939, "big": 1}, {"k": "north_providence", "name": "North Providence", "lat": 41.8501, "lon": -71.46617, "big": 0}, {"k": "north_smithfield", "name": "North Smithfield", "lat": 41.96677, "lon": -71.54951, "big": 0}, {"k": "pawtucket", "name": "Pawtucket", "lat": 41.87895, "lon": -71.38212, "big": 1}, {"k": "portsmouth", "name": "Portsmouth", "lat": 41.60241, "lon": -71.25032, "big": 0}, {"k": "providence", "name": "Providence", "lat": 41.82399, "lon": -71.41283, "big": 1}, {"k": "richmond", "name": "Richmond", "lat": 41.49983, "lon": -71.66026, "big": 0}, {"k": "scituate", "name": "Scituate", "lat": 41.78511, "lon": -71.61104, "big": 0}, {"k": "smithfield", "name": "Smithfield", "lat": 41.92204, "lon": -71.54951, "big": 0}, {"k": "south_kingstown", "name": "South Kingstown", "lat": 41.45494, "lon": -71.53947, "big": 1}, {"k": "tiverton", "name": "Tiverton", "lat": 41.62574, "lon": -71.16633, "big": 0}, {"k": "warren", "name": "Warren", "lat": 41.73038, "lon": -71.28255, "big": 0}, {"k": "warwick", "name": "Warwick", "lat": 41.69927, "lon": -71.45861, "big": 1}, {"k": "west_greenwich", "name": "West Greenwich", "lat": 41.62262, "lon": -71.66579, "big": 0}, {"k": "west_warwick", "name": "West Warwick", "lat": 41.70613, "lon": -71.52215, "big": 0}, {"k": "westerly", "name": "Westerly", "lat": 41.36213, "lon": -71.78433, "big": 1}, {"k": "woonsocket", "name": "Woonsocket", "lat": 42.00288, "lon": -71.51478, "big": 1}, {"k": "wakefield", "name": "Wakefield", "lat": 41.4373, "lon": -71.5001, "big": 0}, {"k": "kingston", "name": "Kingston Station", "lat": 41.4878, "lon": -71.5413, "big": 0}, {"k": "uri", "name": "URI campus", "lat": 41.483, "lon": -71.528, "big": 0}],ROUTES=[["cranston", "providence"], ["warwick", "providence"], ["providence", "newport"], ["bristol", "newport", "Uses the Mt. Hope Bridge"], ["jamestown", "newport", "Uses the Newport Bridge"], ["warwick", "bristol", "Crosses the bay: no bridge on the straight line"], ["providence", "westerly"], ["westerly", "woonsocket"], ["uri", "narragansett"], ["westerly", "narragansett"], ["kingston", "uri"], ["uri", "wakefield"]];
 let N=0,M=0,lat,lon,eu,ev,to,px,py,minX,maxX,minY,maxY,gcw,gch,cs,cl,SPAN=1,DET=1,PL=[];
 const G=160,cos0=Math.cos(41.7*Math.PI/180);
 const cellOf=i=>Math.min(G-1,((px[i]-minX)/gcw)|0)+Math.min(G-1,((py[i]-minY)/gch)|0)*G;
@@ -176,9 +180,9 @@ function draw(){let busy=false;const now=performance.now();
   overlays(p);if(S>=0)origin(p,S);if(T>=0)pin(p,T)}
  bars(now);if(anim&&anim.dur>0&&now-anim.t0<anim.dur)busy=true;
  if(busy){if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw()})}else anim=null}
-function label(x,t,X,Y,k){x.font=`500 ${12*k}px Roboto,system-ui,sans-serif`;x.textAlign='left';x.textBaseline='middle';x.lineJoin='round';x.lineWidth=3.5*k;x.strokeStyle=css('--land');x.strokeText(t,X,Y);x.fillStyle=css('--ink');x.globalAlpha=.8;x.fillText(t,X,Y);x.globalAlpha=1}
+function label(x,t,X,Y,k,al='left'){x.font=`500 ${12*k}px Roboto,system-ui,sans-serif`;x.textAlign=al;x.textBaseline='middle';x.lineJoin='round';x.lineWidth=3.5*k;x.strokeStyle=css('--land');x.strokeText(t,X,Y);x.fillStyle=css('--ink');x.globalAlpha=.8;x.fillText(t,X,Y);x.globalAlpha=1}
 function overlays(p){const x=p.ctx,k=DPR,s=p.s;
- if($('#tglp').checked)for(const q of PL){if(!(q.big||N<20000||V.z>=2.2))continue;const X=((q.lon*cos0-V.x)*s+p.C.x)*k,Y=(p.C.y-(q.lat-V.y)*s)*k;if(X<-60||Y<-20||X>p.cv.width+60||Y>p.cv.height+20)continue;x.beginPath();x.arc(X,Y,3.5*k,0,7);x.fillStyle=css('--mute');x.fill();label(x,q.name,X+7*k,Y,k)}}
+ if($('#tglp').checked)for(const q of PL){if(!(q.big||N<20000||V.z>=2.2))continue;const X=((q.lon*cos0-V.x)*s+p.C.x)*k,Y=(p.C.y-(q.lat-V.y)*s)*k;if(X<-60||Y<-20||X>p.cv.width+60||Y>p.cv.height+20)continue;x.beginPath();x.arc(X,Y,3.5*k,0,7);x.fillStyle=css('--mute');x.fill();const left=q.k==='providence';label(x,q.name,left?X-7*k:X+7*k,Y,k,left?'right':'left')}}
 const BR=[];
 function buildBars(){const box=$('#barrows');box.innerHTML='';BR.length=0;
  ALGOS.forEach(a=>{const row=document.createElement('div');row.className='bar';
@@ -217,10 +221,11 @@ async function run(){if(S<0||T<0||!currentRegion||loading)return;const seq=++rou
  else sm.textContent='No route exists between these two points.';
  $('#status').textContent=compare?'Comparing all three searches side by side.':'Pick a route to see how that algorithm searched.';choose(compare?sel:2)}
 function clear(){++routeSeq;S=T=-1;Sname=Tname='';R=null;anim=null;for(const p of all){p.ov.getContext('2d').clearRect(0,0,p.ov.width,p.ov.height);p.drawn=0}cells.forEach(c=>c.lbl.textContent='');$('#sum').innerHTML='';$('#bars').hidden=true;
+ $('#tfrom').value='';$('#tto').value='';
  $('#routes').innerHTML='<div class="empty">Three algorithms will each find a route between your two points. Pick a route to see every intersection that algorithm explored.</div>';
  $('#status').textContent='Click the map to set a start point.';fields();draw()}
 function click(p,cx,cy){if(!N||loading)return;const n=nearest(V.x+(cx-p.C.x)/p.s,V.y-(cy-p.C.y)/p.s);if(n<0)return;
- if(S<0||T>=0){clear();S=n;fields();$('#status').textContent='Now click a destination.';draw()}else{T=n;Tname='';run()}}
+ if(S<0||T>=0){clear();S=n;fields();$('#status').textContent='Now click a destination.';draw()}else{T=n;Tname='';$('#tto').value='';run()}}
 function zoomAt(p,f,cx,cy){const wx=V.x+(cx-p.C.x)/p.s,wy=V.y-(cy-p.C.y)/p.s;V.z=Math.max(.8,Math.min(60,V.z*f));p.s=V.z*p.s0;V.x=wx-(cx-p.C.x)/p.s;V.y=wy+(cy-p.C.y)/p.s;markAll()}
 for(const p of all){const cv=p.cv;let down=null;
  cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);down={x:e.clientX,y:e.clientY,mx:0}});
@@ -229,8 +234,8 @@ for(const p of all){const cv=p.cv;let down=null;
  cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect();zoomAt(p,Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top)},{passive:false})}
 const zoomBtn=f=>{const p=active()[0];zoomAt(p,f,p.C.x,p.C.y)};
 $('#zin').onclick=()=>zoomBtn(1.6);$('#zout').onclick=()=>zoomBtn(1/1.6);$('#clear').onclick=()=>{if(!loading)clear()};
-$('#swap').onclick=()=>{if(S>=0&&T>=0&&!loading){[S,T]=[T,S];[Sname,Tname]=[Tname,Sname];run()}};
-$('#rand').onclick=()=>{if(N<2||loading)return;for(let i=0;i<30;i++){const a=(Math.random()*N)|0,b=(Math.random()*N)|0;if(a===b||hav(a,b)<SPAN*.3)continue;S=a;T=b;Sname=Tname='';fit();run();return}};
+$('#swap').onclick=()=>{if(S>=0&&T>=0&&!loading){[S,T]=[T,S];[Sname,Tname]=[Tname,Sname];const tf=$('#tfrom'),tt=$('#tto');[tf.value,tt.value]=[tt.value,tf.value];run()}};
+$('#rand').onclick=()=>{if(N<2||loading)return;for(let i=0;i<30;i++){const a=(Math.random()*N)|0,b=(Math.random()*N)|0;if(a===b||hav(a,b)<SPAN*.3)continue;clear();S=a;T=b;Sname=Tname='';fit();run();return}};
 $('#speed').onchange=()=>{if(R)choose(sel)};
 $('#cmpbtn').onclick=()=>{compare=!compare;cmpEl.hidden=!compare;const b=$('#cmpbtn');b.setAttribute('aria-pressed',compare);b.classList.toggle('on',compare);
  size();if(R){$('#status').textContent=compare?'Comparing all three searches side by side.':'Pick a route to see how that algorithm searched.';choose(sel)}};
@@ -248,12 +253,21 @@ async function setRegion(key){const seq=++loadSeq;loading=true;clear();$('#named
  loadRegion(data);currentRegion=key;loading=false;
  V.x=(minX+maxX)/2;V.y=(minY+maxY)/2;V.z=1;all.forEach(layoutPanel);clear();
  $('#rinfo').textContent=`${N.toLocaleString()} intersections · ${M.toLocaleString()} directed road segments`;
- buildNamed()}
+ buildTowns();buildNamed()}
 $('#region').onchange=e=>setRegion(e.target.value);
+function buildTowns(){const sorted=[...PL].sort((a,b)=>a.name.localeCompare(b.name));
+ for(const id of ['#tfrom','#tto']){const sel=$(id);sel.innerHTML='<option value="">Choose…</option>';
+  for(const p of sorted){const o=document.createElement('option');o.value=p.k;o.textContent=p.name;sel.appendChild(o)}}}
+function pickTown(){if(loading)return;const fk=$('#tfrom').value,tk=$('#tto').value,by=Object.fromEntries(PL.map(p=>[p.k,p])),a=by[fk],b=by[tk];
+ clear();$('#tfrom').value=fk;$('#tto').value=tk;
+ if(a&&b){S=a.n;T=b.n;Sname=a.name;Tname=b.name;fit();run()}
+ else if(a){S=a.n;Sname=a.name;fields();$('#status').textContent='Now choose a destination.';draw()}
+ else if(b){T=b.n;Tname=b.name;fields();$('#status').textContent='Now choose a start point.';draw()}}
+$('#tfrom').onchange=pickTown;$('#tto').onchange=pickTown;
 function buildNamed(){const box=$('#named');box.innerHTML='';const by=Object.fromEntries(PL.map(p=>[p.k,p]));let c=0;
  for(const r of ROUTES){const a=by[r[0]],b=by[r[1]];if(!a||!b||a.n===b.n)continue;c++;const km=hll(a.lat,a.lon,b.lat,b.lon)/1000,btn=document.createElement('button');btn.className='nr';
   btn.innerHTML=`<b>${a.name} to ${b.name}</b><small>${km<15?'Short':km<45?'Medium':'Cross-state'} · ${km.toFixed(0)} km straight line${r[2]?' · '+r[2]:''}</small>`;
-  btn.onclick=()=>{if(loading)return;clear();S=a.n;T=b.n;Sname=a.name;Tname=b.name;fit();run()};box.appendChild(btn)}
+  btn.onclick=()=>{if(loading)return;clear();$('#tfrom').value=a.k;$('#tto').value=b.k;S=a.n;T=b.n;Sname=a.name;Tname=b.name;fit();run()};box.appendChild(btn)}
  $('#namedbox').hidden=!c;$('#namedbox').open=true}
 $('#tglp').onchange=()=>draw();
 DPR=Math.min(2,window.devicePixelRatio||1);setRegion($('#region').value);
