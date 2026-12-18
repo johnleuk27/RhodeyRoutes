@@ -1,4 +1,4 @@
-// STUB - Nate implements this.
+
 #include <cstddef>
 #include <queue>
 #include <vector>
